@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>Duchové v bytě – test AR</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,700&family=Lexend:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --night:#0b0d14;--night2:#151a26;--ghost:#e8f1ff;--muted:#9aa6bd;--line:#2a3244;--amber:#f2b65a;--amber-ink:#2b1a02;--red:#ff7b6b;--green:#7fe0a8;
+  box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:dark;
+}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--night:#0b0d14;--night2:#151a26;--ghost:#e8f1ff;--muted:#9aa6bd;--line:#2a3244}}
+:root[data-theme="dark"]{--night:#0b0d14;--night2:#151a26;--ghost:#e8f1ff;--muted:#9aa6bd;--line:#2a3244}
+*,*::before,*::after{box-sizing:border-box}
+html{height:100%;scroll-padding-top:env(safe-area-inset-top,0px)}
+body{margin:0;min-height:100%;background:var(--night);color:var(--ghost);font-family:Lexend,system-ui,sans-serif;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+button:focus-visible{outline:3px solid var(--amber);outline-offset:2px}
+
+#start{max-width:480px;margin:0 auto;padding:calc(env(safe-area-inset-top,0px) + 28px) 18px calc(env(safe-area-inset-bottom,0px) + 28px)}
+h1{font-family:"Cormorant Garamond",Georgia,serif;font-style:italic;font-weight:700;font-size:clamp(48px,14vw,68px);line-height:.9;margin:0 0 6px}
+h1 span{color:var(--amber)}
+.sub{color:var(--muted);font-size:16px;margin:0 0 22px}
+.card{background:var(--night2);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin:0 0 14px}
+.card h2{font-size:15px;font-weight:600;color:var(--muted);margin:0 0 8px}
+.chk{display:flex;gap:10px;align-items:flex-start;font-size:16px;padding:5px 0;line-height:1.35}
+.chk b{width:20px;flex:none;text-align:center}
+.ok{color:var(--green)}.bad{color:var(--red)}.wait{color:var(--muted)}
+.seg{display:flex;background:rgba(0,0,0,.3);border-radius:12px;padding:3px;gap:2px}
+.seg button{flex:1;background:none;border:0;padding:10px 6px;border-radius:9px;font-size:15px;color:var(--muted)}
+.seg button.on{background:var(--ghost);color:var(--night);font-weight:600}
+.big{display:block;width:100%;padding:16px;border:0;border-radius:16px;background:var(--amber);color:var(--amber-ink);font-size:20px;font-weight:600;margin:6px 0 10px}
+.big:disabled{opacity:.4}
+.tips{color:var(--muted);font-size:14px;line-height:1.5;margin:0;padding-left:18px}
+
+#overlay{display:none;position:fixed;inset:0;pointer-events:none;font-size:15px}
+#overlay.on{display:block}
+#status{position:absolute;left:12px;right:12px;top:calc(env(safe-area-inset-top,0px) + 12px);text-align:center;
+  background:rgba(8,10,16,.62);border-radius:14px;padding:10px 12px;line-height:1.35;backdrop-filter:blur(4px)}
+#status .hint{font-size:16px}
+#status .meta{font-size:13px;color:var(--muted);margin-top:4px}
+#bar{position:absolute;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom,0px) + 12px);display:grid;grid-template-columns:1fr 1fr;gap:8px;pointer-events:auto}
+#bar button{border:0;border-radius:14px;padding:13px 8px;background:rgba(8,10,16,.72);font-size:15px;font-weight:600;backdrop-filter:blur(4px)}
+#bar button.prim{background:var(--amber);color:var(--amber-ink)}
+#toast{position:absolute;left:0;right:0;top:42%;text-align:center;font-family:"Cormorant Garamond",Georgia,serif;font-style:italic;font-weight:700;font-size:40px;
+  color:var(--ghost);text-shadow:0 2px 14px rgba(0,0,0,.8);opacity:0;transition:opacity .3s}
+#toast.on{opacity:1}
+</style>
+</head>
+<body>
+<div id="start">
+  <h1>Duchové <span>v bytě</span></h1>
+  <p class="sub">Test rozšířené reality. Ověří, že telefon umí AR a jak dobře se duchové drží na místě.</p>
+
+  <div class="card">
+    <h2>Kontrola telefonu</h2>
+    <div class="chk" id="cHttps"><b class="wait">…</b><span>Zabezpečené připojení (https)</span></div>
+    <div class="chk" id="cXr"><b class="wait">…</b><span>Prohlížeč podporuje WebXR</span></div>
+    <div class="chk" id="cAr"><b class="wait">…</b><span>Telefon podporuje AR</span></div>
+  </div>
+
+  <div class="card">
+    <h2>Atmosféra</h2>
+    <div class="seg" id="atmoSeg"><button data-v="real">Skutečná</button><button data-v="dusk">Šero</button><button data-v="fog">Šero a mlha</button></div>
+  </div>
+
+  <button class="big" id="go" disabled>Spustit AR test</button>
+  <ul class="tips">
+    <li>Rozsviť, ve tmě telefon prostor nerozpozná.</li>
+    <li>Po spuštění pomalu pohybuj telefonem a miř na podlahu, dokud se neobjeví kroužek.</li>
+    <li>Ťuknutím na kroužek postavíš ducha, ťuknutím na ducha ho zaženeš.</li>
+    <li>Když Chrome nabídne Služby Google Play pro AR, nainstaluj je.</li>
+  </ul>
+</div>
+
+<div id="overlay">
+  <div id="status"><div class="hint" id="hint">Spouštím…</div><div class="meta" id="meta"></div></div>
+  <div id="toast"></div>
+  <div id="bar">
+    <button class="prim" id="bRandom">Náhodný duch</button>
+    <button id="bAtmo">Atmosféra</button>
+    <button id="bClear">Smazat duchy</button>
+    <button id="bEnd">Ukončit</button>
+  </div>
+</div>
+
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+
+const $=id=>document.getElementById(id);
+const ATMO_LABEL={real:'Skutečná',dusk:'Šero',fog:'Šero a mlha'};
+const ATMO_ORDER=['real','dusk','fog'];
+let atmo='dusk';
+try{const a=localStorage.getItem('duchove-atmo');if(ATMO_ORDER.includes(a))atmo=a;}catch(e){}
+function saveAtmo(){try{localStorage.setItem('duchove-atmo',atmo);}catch(e){}}
+
+/* ---------- start screen ---------- */
+function mark(id,ok,text){const b=$(id).querySelector('b');b.className=ok?'ok':'bad';b.textContent=ok?'✓':'✗';if(text)$(id).querySelector('span').textContent=text;}
+function renderSeg(){[...$('atmoSeg').children].forEach(b=>b.classList.toggle('on',b.dataset.v===atmo));$('bAtmo').textContent='Atmosféra: '+ATMO_LABEL[atmo];}
+$('atmoSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;atmo=b.dataset.v;saveAtmo();renderSeg();});
+renderSeg();
+
+(async()=>{
+  mark('cHttps',window.isSecureContext,window.isSecureContext?null:'Stránka neběží přes https');
+  if(!navigator.xr){mark('cXr',false,'WebXR chybí, otevři stránku v Chrome');mark('cAr',false);return;}
+  mark('cXr',true);
+  let ok=false;try{ok=await navigator.xr.isSessionSupported('immersive-ar');}catch(e){}
+  mark('cAr',ok,ok?null:'AR není dostupné (chybí ARCore nebo podpora)');
+  $('go').disabled=!ok;
+})();
+
+/* ---------- three.js scene ---------- */
+const renderer=new THREE.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(window.devicePixelRatio,2));
+renderer.setSize(window.innerWidth,window.innerHeight);
+renderer.xr.enabled=true;
+renderer.domElement.style.display='none';
+document.body.appendChild(renderer.domElement);
+window.addEventListener('resize',()=>renderer.setSize(window.innerWidth,window.innerHeight));
+
+const scene=new THREE.Scene();
+const camera=new THREE.PerspectiveCamera(70,window.innerWidth/window.innerHeight,0.01,40);
+scene.add(camera);
+scene.add(new THREE.HemisphereLight(0xdfe8ff,0x332a22,1.3));
+const dir=new THREE.DirectionalLight(0xffffff,.8);dir.position.set(1,3,2);scene.add(dir);
+
+// reticle
+const reticle=new THREE.Mesh(new THREE.RingGeometry(.11,.14,40).rotateX(-Math.PI/2),new THREE.MeshBasicMaterial({color:0xf2b65a,transparent:true,opacity:.9}));
+reticle.matrixAutoUpdate=false;reticle.visible=false;scene.add(reticle);
+
+// veil (screen-locked darkening)
+function veilTexture(mode){
+  const c=document.createElement('canvas');c.width=c.height=256;const g=c.getContext('2d');
+  const gr=g.createRadialGradient(128,128,10,128,128,128);
+  if(mode==='dusk'){gr.addColorStop(0,'rgba(4,7,14,.38)');gr.addColorStop(.6,'rgba(4,7,14,.62)');gr.addColorStop(1,'rgba(2,3,8,.9)');}
+  else{gr.addColorStop(0,'rgba(30,38,50,.34)');gr.addColorStop(.6,'rgba(20,26,36,.58)');gr.addColorStop(1,'rgba(6,8,12,.88)');}
+  g.fillStyle=gr;g.fillRect(0,0,256,256);
+  const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;
+}
+const veil=new THREE.Mesh(new THREE.PlaneGeometry(1.2,1.2),new THREE.MeshBasicMaterial({transparent:true,depthTest:false,depthWrite:false}));
+veil.position.z=-.25;veil.renderOrder=-10;camera.add(veil);
+
+// fog puffs
+function puffTexture(){const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');
+  const gr=g.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'rgba(220,228,238,1)');gr.addColorStop(1,'rgba(220,228,238,0)');
+  g.fillStyle=gr;g.fillRect(0,0,128,128);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;}
+const puffTex=puffTexture();
+const puffs=[];const puffGroup=new THREE.Group();scene.add(puffGroup);
+for(let i=0;i<46;i++){
+  const m=new THREE.SpriteMaterial({map:puffTex,transparent:true,depthWrite:false,opacity:.1+Math.random()*.1});
+  const s=new THREE.Sprite(m);const sz=1+Math.random()*1.6;s.scale.set(sz*1.6,sz,1);s.renderOrder=-5;
+  s.userData={vx:(Math.random()-.5)*.08,vz:(Math.random()-.5)*.08,init:false};
+  puffs.push(s);puffGroup.add(s);
+}
+function applyAtmo(){
+  veil.visible=atmo!=='real';
+  if(veil.visible){if(veil.material.map)veil.material.map.dispose();veil.material.map=veilTexture(atmo);veil.material.needsUpdate=true;}
+  puffGroup.visible=atmo==='fog';
+  scene.fog=atmo==='fog'?new THREE.FogExp2(0x8e98a6,.16):null;
+  ghosts.forEach(g=>g.glow.material.opacity=atmo==='real'?.35:.7);
+  renderSeg();
+}
+
+/* ---------- ghosts ---------- */
+const ghosts=[];
+const glowTex=(()=>{const c=document.createElement('canvas');c.width=c.height=128;const g=c.getContext('2d');
+  const gr=g.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'rgba(190,220,255,.9)');gr.addColorStop(1,'rgba(190,220,255,0)');
+  g.fillStyle=gr;g.fillRect(0,0,128,128);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;return t;})();
+
+function makeGhost(pos,floorY){
+  const group=new THREE.Group();
+  const pts=[];
+  for(let i=0;i<=12;i++){const a=i/12*Math.PI/2;pts.push(new THREE.Vector2(Math.sin(a)*.2,.55+Math.cos(a)*.2));}
+  pts.push(new THREE.Vector2(.22,.3),new THREE.Vector2(.25,.08),new THREE.Vector2(.26,0));
+  const geo=new THREE.LatheGeometry(pts,40);
+  const base=geo.attributes.position.array.slice();
+  const mat=new THREE.MeshStandardMaterial({color:0xf4f8ff,emissive:0xbcd6ff,emissiveIntensity:.55,roughness:.7,transparent:true,opacity:.88,side:THREE.DoubleSide});
+  const body=new THREE.Mesh(geo,mat);group.add(body);
+  const eyeM=new THREE.MeshBasicMaterial({color:0x0b0d14,transparent:true});
+  const e1=new THREE.Mesh(new THREE.SphereGeometry(.035,16,12),eyeM);e1.scale.set(1,1.5,.5);e1.position.set(-.07,.6,.185);
+  const e2=e1.clone();e2.position.x=.07;
+  const mouth=new THREE.Mesh(new THREE.SphereGeometry(.03,16,12),eyeM);mouth.scale.set(1,1.3,.4);mouth.position.set(0,.47,.2);
+  group.add(e1,e2,mouth);
+  const glow=new THREE.Sprite(new THREE.SpriteMaterial({map:glowTex,transparent:true,depthWrite:false,opacity:atmo==='real'?.35:.7,blending:THREE.AdditiveBlending}));
+  glow.scale.set(1.3,1.5,1);glow.position.y=.45;group.add(glow);
+  group.position.copy(pos);
+  const g={group,body,geo,base,mat,eyeM,glow,floorY,ph:Math.random()*6,born:performance.now(),banish:0};
+  group.userData.ghost=g;
+  scene.add(group);ghosts.push(g);
+  moan();
+  return g;
+}
+function banish(g){if(g.banish)return;g.banish=performance.now();whoosh();toast('Zahnán!');try{navigator.vibrate&&navigator.vibrate(60);}catch(e){}}
+function clearGhosts(){ghosts.splice(0).forEach(g=>{scene.remove(g.group);g.geo.dispose();g.mat.dispose();});}
+
+/* ---------- audio ---------- */
+let AC=null;
+function ac(){if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}if(AC&&AC.state==='suspended')AC.resume();return AC;}
+function moan(){const a=ac();if(!a)return;const t=a.currentTime,o=a.createOscillator(),l=a.createOscillator(),lg=a.createGain(),g=a.createGain();
+  o.type='sine';o.frequency.setValueAtTime(260,t);o.frequency.linearRampToValueAtTime(180,t+1.4);
+  l.frequency.value=5;lg.gain.value=12;l.connect(lg);lg.connect(o.frequency);
+  g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(.07,t+.3);g.gain.exponentialRampToValueAtTime(.0001,t+1.5);
+  o.connect(g);g.connect(a.destination);o.start(t);l.start(t);o.stop(t+1.6);l.stop(t+1.6);}
+function whoosh(){const a=ac();if(!a)return;const len=Math.floor(a.sampleRate*.7),b=a.createBuffer(1,len,a.sampleRate),d=b.getChannelData(0);
+  for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.sin(Math.PI*i/len);
+  const s=a.createBufferSource();s.buffer=b;const f=a.createBiquadFilter();f.type='bandpass';f.Q.value=1.2;
+  f.frequency.setValueAtTime(300,a.currentTime);f.frequency.exponentialRampToValueAtTime(2400,a.currentTime+.7);
+  const g=a.createGain();g.gain.value=.5;s.connect(f);f.connect(g);g.connect(a.destination);s.start();}
+
+/* ---------- UI helpers ---------- */
+let toastT=0;
+function toast(t){$('toast').textContent=t;$('toast').classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>$('toast').classList.remove('on'),1200);}
+function hint(t){$('hint').textContent=t;}
+['bRandom','bAtmo','bClear','bEnd'].forEach(id=>$(id).addEventListener('beforexrselect',e=>e.preventDefault()));
+$('bAtmo').addEventListener('click',()=>{atmo=ATMO_ORDER[(ATMO_ORDER.indexOf(atmo)+1)%3];saveAtmo();applyAtmo();});
+$('bClear').addEventListener('click',clearGhosts);
+$('bEnd').addEventListener('click',()=>{const s=renderer.xr.getSession();if(s)s.end();});
+$('bRandom').addEventListener('click',()=>{
+  const cam=renderer.xr.getCamera();const cp=new THREE.Vector3().setFromMatrixPosition(cam.matrixWorld);
+  const fy=floorY!==null?floorY:cp.y-1.35;
+  const fwd=new THREE.Vector3(0,0,-1).applyQuaternion(new THREE.Quaternion().setFromRotationMatrix(cam.matrixWorld));fwd.y=0;
+  if(fwd.lengthSq()<1e-4)fwd.set(0,0,-1);fwd.normalize();
+  const ang=(Math.random()-.5)*Math.PI*1.4,dist=1.6+Math.random()*2;
+  const d=fwd.clone().applyAxisAngle(new THREE.Vector3(0,1,0),ang);
+  makeGhost(new THREE.Vector3(cp.x+d.x*dist,fy,cp.z+d.z*dist),fy);
+  toast('Bu!');
+});
+
+/* ---------- session ---------- */
+let hitSource=null,floorY=null,lastPlaced=0;
+const raycaster=new THREE.Raycaster();
+
+$('go').addEventListener('click',async()=>{
+  ac();
+  try{
+    let session;
+    try{session=await navigator.xr.requestSession('immersive-ar',{requiredFeatures:['hit-test'],optionalFeatures:['dom-overlay'],domOverlay:{root:$('overlay')}});}
+    catch(e1){session=await navigator.xr.requestSession('immersive-ar',{optionalFeatures:['hit-test','dom-overlay'],domOverlay:{root:$('overlay')}});}
+    renderer.xr.setReferenceSpaceType('local');
+    await renderer.xr.setSession(session);
+    $('start').style.display='none';$('overlay').classList.add('on');renderer.domElement.style.display='block';
+    floorY=null;hint('Pomalu pohybuj telefonem a miř na podlahu.');applyAtmo();
+    try{const vs=await session.requestReferenceSpace('viewer');hitSource=await session.requestHitTestSource({space:vs});}
+    catch(e2){hitSource=null;toast('Bez detekce podlahy');}
+    session.addEventListener('select',onSelect);
+    session.addEventListener('end',()=>{hitSource=null;clearGhosts();$('overlay').classList.remove('on');renderer.domElement.style.display='none';$('start').style.display='block';});
+  }catch(err){
+    alert('AR se nepodařilo spustit: '+(err&&err.message?err.message:err));
+  }
+});
+
+function onSelect(e){
+  const ref=renderer.xr.getReferenceSpace();
+  const pose=e.frame&&e.frame.getPose(e.inputSource.targetRaySpace,ref);
+  if(pose){
+    const m=new THREE.Matrix4().fromArray(pose.transform.matrix);
+    const o=new THREE.Vector3().setFromMatrixPosition(m);
+    const d=new THREE.Vector3(0,0,-1).applyMatrix4(new THREE.Matrix4().extractRotation(m)).normalize();
+    raycaster.set(o,d);
+    const hits=raycaster.intersectObjects(ghosts.filter(g=>!g.banish).map(g=>g.body),false);
+    if(hits.length){banish(hits[0].object.parent.userData.ghost);return;}
+  }
+  if(reticle.visible&&performance.now()-lastPlaced>300){
+    const p=new THREE.Vector3().setFromMatrixPosition(reticle.matrix);
+    makeGhost(p,p.y);lastPlaced=performance.now();
+  }
+}
+
+/* ---------- loop ---------- */
+const tmpV=new THREE.Vector3();
+let lastT=performance.now(),trackLost=false;
+renderer.setAnimationLoop((time,frame)=>{
+  const now=performance.now(),dt=Math.min(.05,(now-lastT)/1000);lastT=now;
+  if(!frame){renderer.render(scene,camera);return;}
+  const ref=renderer.xr.getReferenceSpace();
+  const vp=frame.getViewerPose(ref);
+  trackLost=!vp||vp.emulatedPosition;
+  const camPos=vp?new THREE.Vector3(vp.transform.position.x,vp.transform.position.y,vp.transform.position.z):null;
+
+  reticle.visible=false;
+  if(hitSource){
+    const res=frame.getHitTestResults(hitSource);
+    if(res.length){
+      const p=res[0].getPose(ref);
+      if(p){
+        const m=p.transform.matrix;
+        const up=m[5]>.85;
+        if(up){reticle.visible=true;reticle.matrix.fromArray(m);
+          const y=m[13];
+          if(camPos&&camPos.y-y>.6)floorY=floorY===null?y:Math.min(floorY,y);
+        }
+      }
+    }
+  }
+
+  // ghosts
+  for(let i=ghosts.length-1;i>=0;i--){
+    const g=ghosts[i],gp=g.group.position;
+    const age=(now-g.born)/1000;
+    let alpha=Math.min(1,age/.8);
+    const t=now/1000+g.ph;
+    if(camPos){
+      tmpV.set(camPos.x-gp.x,0,camPos.z-gp.z);const dist=tmpV.length();
+      g.group.rotation.y=Math.atan2(tmpV.x,tmpV.z);
+      if(dist<.9&&!g.banish&&dist>.01){tmpV.normalize();gp.x-=tmpV.x*.7*dt;gp.z-=tmpV.z*.7*dt;}
+      g.dist=dist;
+    }
+    gp.y=g.floorY+.28+Math.sin(t*1.7)*.06;
+    const a=g.geo.attributes.position.array;
+    for(let k=0;k<a.length;k+=3){const by=g.base[k+1];if(by<.32){const ang=Math.atan2(g.base[k+2],g.base[k]);const w=(.32-by)/.32;
+      a[k+1]=by+Math.sin(ang*6+t*4)*.03*w;}}
+    g.geo.attributes.position.needsUpdate=true;
+    if(g.banish){const k=(now-g.banish)/900;alpha=Math.max(0,1-k);g.group.rotation.y+=k*12;g.group.scale.setScalar(1+k*.6);gp.y+=k*.8;
+      if(k>=1){scene.remove(g.group);g.geo.dispose();g.mat.dispose();ghosts.splice(i,1);continue;}}
+    g.mat.opacity=.88*alpha;g.eyeM.opacity=alpha;g.glow.material.opacity=(atmo==='real'?.35:.7)*alpha;
+  }
+
+  // fog puffs follow player loosely
+  if(puffGroup.visible&&camPos){
+    const fy=floorY!==null?floorY:camPos.y-1.35;
+    puffs.forEach(s=>{
+      const u=s.userData;
+      const far=!u.init||Math.hypot(s.position.x-camPos.x,s.position.z-camPos.z)>5;
+      if(far){const a=Math.random()*Math.PI*2,r=.8+Math.random()*4;s.position.set(camPos.x+Math.cos(a)*r,fy+.15+Math.random()*.9,camPos.z+Math.sin(a)*r);u.init=true;}
+      s.position.x+=u.vx*dt;s.position.z+=u.vz*dt;
+    });
+  }
+
+  // status
+  if(trackLost)hint('Ztrácím orientaci. Rozsviť nebo zpomal.');
+  else if(floorY===null&&!ghosts.length)hint('Pomalu pohybuj telefonem a miř na podlahu.');
+  else if(!ghosts.length)hint(reticle.visible?'Ťukni na kroužek a postav ducha.':'Namiř na podlahu nebo dej Náhodný duch.');
+  else hint('Ťukni na ducha a zaženeš ho.');
+  const near=ghosts.filter(g=>!g.banish&&g.dist!==undefined).sort((a,b)=>a.dist-b.dist)[0];
+  $('meta').textContent=`Duchů: ${ghosts.filter(g=>!g.banish).length}`+(near?`   Nejbližší: ${near.dist.toFixed(1).replace('.',',')} m`:'')+`   Podlaha: ${floorY!==null?'nalezena':'hledám'}`;
+
+  renderer.render(scene,camera);
+});
+</script>
+</body>
+</html>
