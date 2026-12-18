@@ -104,7 +104,7 @@ h1 span{color:var(--amber)}
 <body>
 <div id="start">
   <h1>Střelnice <span>duchů</span></h1>
-  <p class="sub"><b style="color:var(--amber)">Verze 3</b> · Duchové poletují po pokoji. Namiř zaměřovač, pravou stranou střílej duchy, levou stranou bonusy.</p>
+  <p class="sub"><b style="color:var(--amber)">Verze 4</b> · Duchové poletují po pokoji. Namiř zaměřovač, pravou stranou střílej duchy, levou stranou bonusy.</p>
 
   <div class="card" id="result">
     <p id="resTitle"></p>
@@ -440,7 +440,7 @@ function shoot(kind){
   if(!G||G.phase!=='play')return;
   const t=now();if(t-G.last[kind]<.18)return;G.last[kind]=t;
   const isG=kind==='g';
-  const cross=$('cross');cross.className=(isG?'g':'b')+' on';setTimeout(()=>cross.classList.remove('on'),90);
+  const cross=$('cross');cross.setAttribute('class',(isG?'g':'b')+' on');setTimeout(()=>cross.setAttribute('class',''),90);
   const right=new V3(1,0,0).applyQuaternion(camQ),down=new V3(0,-1,0).applyQuaternion(camQ),fwd=camFwd();
   const from=camPos.clone().addScaledVector(right,isG?.07:-.07).addScaledVector(down,.05).addScaledVector(fwd,.12);
   const target=aimTarget(isG?G.ghosts:G.bonuses);
@@ -681,7 +681,6 @@ renderer.setAnimationLoop((time,frame)=>{
   if(t<G.dblUntil)fxh+=`<span class="dbl">💚 2× ${Math.ceil(G.dblUntil-t)} s</span>`;
   if(t<G.frzUntil)fxh+=`<span class="frz">❄️ ${Math.ceil(G.frzUntil-t)} s</span>`;
   $('fx').innerHTML=fxh;
-  $('dbg').textContent=`Dotyky: ${DBG.taps} (${DBG.src}) · výstřely na duchy: ${DBG.sg} · na bonusy: ${DBG.sb}`;
 
   renderer.render(scene,camera);
 });
