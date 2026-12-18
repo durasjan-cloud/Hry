@@ -102,7 +102,7 @@ h1 span{color:var(--amber)}
 <body>
 <div id="start">
   <h1>Střelnice <span>duchů</span></h1>
-  <p class="sub"><b style="color:var(--amber)">Verze 1</b> · Duchové poletují po pokoji. Namiř zaměřovač, pravou stranou střílej duchy, levou stranou bonusy.</p>
+  <p class="sub"><b style="color:var(--amber)">Verze 2</b> · Duchové poletují po pokoji. Namiř zaměřovač, pravou stranou střílej duchy, levou stranou bonusy.</p>
 
   <div class="card" id="result">
     <p id="resTitle"></p>
@@ -122,6 +122,8 @@ h1 span{color:var(--amber)}
       <div class="seg" id="lenSeg"><button data-v="60">1 min</button><button data-v="120">2 min</button><button data-v="180">3 min</button><button data-v="0">Bez limitu</button></div>
       <p class="lbl">Atmosféra</p>
       <div class="seg" id="atmoSeg"><button data-v="real">Skutečná</button><button data-v="dusk">Šero</button><button data-v="fog">Šero a mlha</button></div>
+      <p class="lbl">Útoky duchů</p>
+      <div class="seg" id="attSeg"><button data-v="0">Bez útoků</button><button data-v="1">S útoky</button></div>
     </div>
     <div class="card">
       <h2>Bonusy (střílej levou stranou)</h2>
@@ -138,7 +140,7 @@ h1 span{color:var(--amber)}
       <ul class="tips">
         <li>Drž telefon na šířku a rozhlížej se po pokoji.</li>
         <li>Šipky na okraji ukazují, kde jsou duchové a bonusy.</li>
-        <li>Červení duchové letí na tebe. Sestřel je, než doletí, jinak přijdeš o život.</li>
+        <li>S útoky: červení duchové letí na tebe. Sestřel je, než doletí, jinak přijdeš o život.</li>
         <li>Malí a rychlí duchové dávají víc bodů.</li>
       </ul>
     </div>
@@ -171,16 +173,18 @@ import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.m
 const $=id=>document.getElementById(id);
 
 /* ---------- nastavení ---------- */
-let S={len:120,atmo:'dusk'};
+let S={len:120,atmo:'dusk',att:0};
 try{const s=JSON.parse(localStorage.getItem('strelnice-set')||'null');if(s)Object.assign(S,s);}catch(e){}
 function saveS(){try{localStorage.setItem('strelnice-set',JSON.stringify(S));}catch(e){}}
 let best=0;try{best=+localStorage.getItem('strelnice-best')||0;}catch(e){}
 function renderSegs(){
   [...$('lenSeg').children].forEach(b=>b.classList.toggle('on',+b.dataset.v===S.len));
   [...$('atmoSeg').children].forEach(b=>b.classList.toggle('on',b.dataset.v===S.atmo));
+  [...$('attSeg').children].forEach(b=>b.classList.toggle('on',+b.dataset.v===S.att));
 }
 $('lenSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.len=+b.dataset.v;saveS();renderSegs();});
 $('atmoSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.atmo=b.dataset.v;saveS();renderSegs();});
+$('attSeg').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;S.att=+b.dataset.v;saveS();renderSegs();});
 renderSegs();
 function rot(){$('rotNote').style.display=innerHeight>innerWidth?'block':'none';}
 addEventListener('resize',rot);rot();
@@ -192,7 +196,8 @@ const BONUS={
   dvojka:{ic:'💚',txt:'dvojnásobné body na 10 s'},
   led:{ic:'❄️',txt:'zpomalí duchy na 8 s'}
 };
-$('legend').innerHTML=Object.values(BONUS).map(b=>`<div>${b.ic} <span>${b.txt}</span></div>`).join('');
+function renderLegend(){$('legend').innerHTML=Object.values(BONUS).map(b=>`<div>${b.ic} <span>${b.txt}</span></div>`).join('');}
+renderLegend();
 
 function mark(id,ok,text){const b=$(id).querySelector('b');b.className=ok?'ok':'bad';b.textContent=ok?'✓':'✗';if(text)$(id).querySelector('span').textContent=text;}
 (async()=>{
@@ -411,7 +416,7 @@ function spawnGhost(){
 function spawnBonus(){
   let keys=['hvezda','hvezda','dvojka','led','srdce'];
   if(S.len)keys.push('hodiny','hodiny');
-  if(G.lives>=5)keys=keys.filter(k=>k!=='srdce');
+  if(G.lives>=5||!S.att)keys=keys.filter(k=>k!=='srdce');
   const k=keys[Math.floor(Math.random()*keys.length)];
   G.bonuses.push(makeBonus(pointAround(yawOf(camFwd()),60,1.8,3.8,-.6,.7),k));
 }
@@ -430,7 +435,7 @@ function aimTarget(list){
 }
 function shoot(kind){
   if(!G||G.phase!=='play')return;
-  const t=now();if(t-G.last[kind]<.2)return;G.last[kind]=t;
+  const t=now();if(t-G.last[kind]<.18)return;G.last[kind]=t;
   const isG=kind==='g';
   const cross=$('cross');cross.className=(isG?'g':'b')+' on';setTimeout(()=>cross.classList.remove('on'),90);
   const right=new V3(1,0,0).applyQuaternion(camQ),down=new V3(0,-1,0).applyQuaternion(camQ),fwd=camFwd();
@@ -442,6 +447,7 @@ function shoot(kind){
   beam(from,camPos.clone().addScaledVector(fwd,6),color);
   const other=aimTarget(isG?G.bonuses:G.ghosts);
   if(other)pop(isG?'Bonus střílej levou stranou':'Ducha střílej pravou stranou','small');
+  else if(isG)pop('Vedle','small');
   if(isG){G.combo=0;sfx.miss();}
 }
 function hitGhost(g){
@@ -478,27 +484,38 @@ function finish(msg){
   $('center').innerHTML=msg+'<small>Skóre '+G.score+'</small>';
 }
 
+function pressZone(side){const z=$(side==='g'?'zoneR':'zoneL');z.classList.add('press');setTimeout(()=>z.classList.remove('press'),110);}
+function fire(side){pressZone(side);shoot(side);}
 ['zoneL','zoneR'].forEach(id=>{
-  const z=$(id);
-  z.addEventListener('pointerdown',e=>{e.preventDefault();z.classList.add('press');shoot(id==='zoneR'?'g':'b');});
-  ['pointerup','pointercancel','pointerleave'].forEach(ev=>z.addEventListener(ev,()=>z.classList.remove('press')));
+  const z=$(id),side=id==='zoneR'?'g':'b';
+  z.addEventListener('pointerdown',e=>{fire(side);});
+  z.addEventListener('touchstart',e=>{fire(side);},{passive:true});
 });
-$('overlay').addEventListener('beforexrselect',e=>e.preventDefault());
+$('hud').addEventListener('beforexrselect',e=>e.preventDefault());
+// záloha: dotyk na obrazovce jako XR vstup (když DOM vrstva dotyky nepředává)
+function onXrSelect(e){
+  if(!G||!e.frame)return;
+  const ref=renderer.xr.getReferenceSpace();
+  const pose=e.frame.getPose(e.inputSource.targetRaySpace,ref);
+  if(!pose)return;
+  const m=new THREE.Matrix4().fromArray(pose.transform.matrix);
+  const d=new V3(0,0,-1).applyMatrix4(new THREE.Matrix4().extractRotation(m)).applyQuaternion(invQ);
+  fire(d.x>=0?'g':'b');
+}
 $('endBtn').addEventListener('pointerdown',e=>{e.stopPropagation();if(G&&G.phase==='play')finish('Konec hry');else{const s=renderer.xr.getSession();if(s)s.end();}});
 
 /* ---------- relace ---------- */
 $('go').addEventListener('click',async()=>{
   ac();
   try{
-    $('overlay').classList.add('on');
     const session=await navigator.xr.requestSession('immersive-ar',{optionalFeatures:['dom-overlay'],domOverlay:{root:$('overlay')}});
     renderer.xr.setReferenceSpaceType('local');
     await renderer.xr.setSession(session);
-    $('start').style.display='none';renderer.domElement.style.display='block';
+    $('overlay').classList.add('on');$('start').style.display='none';renderer.domElement.style.display='block';
     applyAtmo();G=newState();
+    session.addEventListener('selectstart',onXrSelect);
     session.addEventListener('end',onEnd);
   }catch(err){
-    $('overlay').classList.remove('on');
     alert('AR se nepodařilo spustit: '+(err&&err.message?err.message:err));
   }
 });
@@ -559,7 +576,7 @@ renderer.setAnimationLoop((time,frame)=>{
     if(g.state==='live'){
       g.alpha=Math.min(1,age/.6);
       if(playing){
-        if(!g.attack&&age>3&&Math.random()<attackRate*dt){g.attack=true;g.eyeM.color.set(0xff2a1a);g.glow.material.color.set(0xff8070);}
+        if(S.att&&!g.attack&&age>3&&Math.random()<attackRate*dt){g.attack=true;g.eyeM.color.set(0xff2a1a);g.glow.material.color.set(0xff8070);}
         let spd=g.speed*dK*(frozen?.3:1);
         let tgt;
         if(g.attack){tgt=camPos;spd=spd*.6+.25*(frozen?.3:1);}
@@ -645,7 +662,7 @@ renderer.setAnimationLoop((time,frame)=>{
   for(;ai<ARR.length;ai++)ARR[ai].style.display='none';
 
   // HUD
-  $('hearts').textContent='❤️'.repeat(Math.max(0,G.lives))+'🖤'.repeat(Math.max(0,3-G.lives));
+  $('hearts').textContent=S.att?'❤️'.repeat(Math.max(0,G.lives))+'🖤'.repeat(Math.max(0,3-G.lives)):'';
   const tl=timeLeft();
   if(tl===null){const e=Math.floor(elapsed());$('time').textContent=Math.floor(e/60)+':'+String(e%60).padStart(2,'0');$('time').classList.remove('low');}
   else{const c=Math.ceil(tl);$('time').textContent=Math.floor(c/60)+':'+String(c%60).padStart(2,'0');$('time').classList.toggle('low',c<=10);}
