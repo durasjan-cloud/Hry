@@ -51,6 +51,8 @@ h1 span{color:var(--amber)}
 /* ---------- herní vrstva ---------- */
 #overlay{display:none;position:fixed;inset:0;overflow:hidden;touch-action:none}
 #overlay.on{display:block}
+#overlay,#overlay *{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+#dbg{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom,0px) + 6px);text-align:center;font-size:12px;color:var(--muted);pointer-events:none;text-shadow:0 1px 3px #000}
 .zone{position:absolute;top:0;bottom:0;width:50%;touch-action:none}
 #zoneL{left:0}#zoneR{right:0}
 .fire{position:absolute;bottom:calc(env(safe-area-inset-bottom,0px) + 16px);width:96px;height:96px;border-radius:50%;
@@ -102,7 +104,7 @@ h1 span{color:var(--amber)}
 <body>
 <div id="start">
   <h1>Střelnice <span>duchů</span></h1>
-  <p class="sub"><b style="color:var(--amber)">Verze 2</b> · Duchové poletují po pokoji. Namiř zaměřovač, pravou stranou střílej duchy, levou stranou bonusy.</p>
+  <p class="sub"><b style="color:var(--amber)">Verze 3</b> · Duchové poletují po pokoji. Namiř zaměřovač, pravou stranou střílej duchy, levou stranou bonusy.</p>
 
   <div class="card" id="result">
     <p id="resTitle"></p>
@@ -166,6 +168,7 @@ h1 span{color:var(--amber)}
     <button id="endBtn" aria-label="Ukončit hru">✕</button>
   </div>
   <div id="fx"></div>
+  <div id="dbg"></div>
 </div>
 
 <script type="module">
@@ -407,9 +410,9 @@ function pointAround(yawCenter,spreadDeg,dmin,dmax,ymin,ymax){
   const y=yawCenter+(Math.random()*2-1)*spreadDeg*Math.PI/180;
   return camPos.clone().add(dirYaw(y).multiplyScalar(rnd(dmin,dmax))).setY(camPos.y+rnd(ymin,ymax));
 }
-function spawnGhost(){
+function spawnGhost(front){
   const fy=yawOf(camFwd());
-  const p=Math.random()<.65?pointAround(fy,70,2,4.5,-.9,.7):pointAround(fy,180,2,4.5,-.9,.7);
+  const p=front?pointAround(fy,25,2,3,-.3,.3):Math.random()<.65?pointAround(fy,70,2,4.5,-.9,.7):pointAround(fy,180,2,4.5,-.9,.7);
   G.ghosts.push(makeGhost(p,pickType()));
   if(Math.random()<.4)sfx.spawn();
 }
@@ -442,7 +445,7 @@ function shoot(kind){
   const from=camPos.clone().addScaledVector(right,isG?.07:-.07).addScaledVector(down,.05).addScaledVector(fwd,.12);
   const target=aimTarget(isG?G.ghosts:G.bonuses);
   const color=isG?0xbfe0ff:0xffc35a;
-  if(isG){G.shots++;sfx.shootG();}else sfx.shootB();
+  if(isG){G.shots++;DBG.sg++;sfx.shootG();}else{DBG.sb++;sfx.shootB();}
   if(target){beam(from,target.group.position,color);isG?hitGhost(target):hitBonus(target);return;}
   beam(from,camPos.clone().addScaledVector(fwd,6),color);
   const other=aimTarget(isG?G.bonuses:G.ghosts);
@@ -486,11 +489,17 @@ function finish(msg){
 
 function pressZone(side){const z=$(side==='g'?'zoneR':'zoneL');z.classList.add('press');setTimeout(()=>z.classList.remove('press'),110);}
 function fire(side){pressZone(side);shoot(side);}
-['zoneL','zoneR'].forEach(id=>{
-  const z=$(id),side=id==='zoneR'?'g':'b';
-  z.addEventListener('pointerdown',e=>{fire(side);});
-  z.addEventListener('touchstart',e=>{fire(side);},{passive:true});
-});
+const DBG={taps:0,src:'–',sg:0,sb:0};
+function input(x,src){DBG.taps++;DBG.src=src;fire(x>innerWidth/2?'g':'b');}
+const OV=$('overlay');
+OV.addEventListener('touchstart',e=>{
+  if(e.target.closest&&e.target.closest('#endBtn'))return;
+  e.preventDefault();
+  for(const t of e.changedTouches)input(t.clientX,'dotyk');
+},{passive:false});
+OV.addEventListener('pointerdown',e=>{if(e.target.closest&&e.target.closest('#endBtn'))return;input(e.clientX,'pointer');});
+OV.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('selectstart',e=>{if(OV.classList.contains('on'))e.preventDefault();});
 $('hud').addEventListener('beforexrselect',e=>e.preventDefault());
 // záloha: dotyk na obrazovce jako XR vstup (když DOM vrstva dotyky nepředává)
 function onXrSelect(e){
@@ -500,7 +509,7 @@ function onXrSelect(e){
   if(!pose)return;
   const m=new THREE.Matrix4().fromArray(pose.transform.matrix);
   const d=new V3(0,0,-1).applyMatrix4(new THREE.Matrix4().extractRotation(m)).applyQuaternion(invQ);
-  fire(d.x>=0?'g':'b');
+  DBG.taps++;DBG.src='xr';fire(d.x>=0?'g':'b');
 }
 $('endBtn').addEventListener('pointerdown',e=>{e.stopPropagation();if(G&&G.phase==='play')finish('Konec hry');else{const s=renderer.xr.getSession();if(s)s.end();}});
 
@@ -553,7 +562,7 @@ renderer.setAnimationLoop((time,frame)=>{
     const c=3-Math.floor(t-G.t0);
     $('center').innerHTML=c>0?c+'<small>Rozhlédni se po pokoji</small>':'';
     if(c<=0){G.phase='play';G.startT=t;G.nextGhost=t+.3;G.nextBonus=t+rnd(6,9);$('center').textContent='';
-      for(let i=0;i<2;i++)spawnGhost();}
+      for(let i=0;i<2;i++)spawnGhost(true);}
   }
   if(G.phase==='play'){
     const el=elapsed(),d=el/60;
@@ -672,6 +681,7 @@ renderer.setAnimationLoop((time,frame)=>{
   if(t<G.dblUntil)fxh+=`<span class="dbl">💚 2× ${Math.ceil(G.dblUntil-t)} s</span>`;
   if(t<G.frzUntil)fxh+=`<span class="frz">❄️ ${Math.ceil(G.frzUntil-t)} s</span>`;
   $('fx').innerHTML=fxh;
+  $('dbg').textContent=`Dotyky: ${DBG.taps} (${DBG.src}) · výstřely na duchy: ${DBG.sg} · na bonusy: ${DBG.sb}`;
 
   renderer.render(scene,camera);
 });
